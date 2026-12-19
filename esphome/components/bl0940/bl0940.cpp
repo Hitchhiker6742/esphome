@@ -2,10 +2,9 @@
 #include "esphome/core/log.h"
 #include <cinttypes>
 
-namespace esphome {
-namespace bl0940 {
+namespace esphome::bl0940 {
 
-static const char *const TAG = "bl0940";
+ESPHOME_LOG_TAG(TAG, "bl0940");
 
 static const uint8_t BL0940_FULL_PACKET = 0xAA;
 static const uint8_t BL0940_PACKET_HEADER = 0x55;  // 0x58 according to en doc but 0x55 in cn doc
@@ -45,13 +44,9 @@ void BL0940::loop() {
 }
 
 bool BL0940::validate_checksum_(DataPacket *data) {
-  uint8_t checksum = this->read_command_;
   // Whole package but checksum
-  uint8_t *raw = (uint8_t *) data;
-  for (uint32_t i = 0; i < sizeof(*data) - 1; i++) {
-    checksum += raw[i];
-  }
-  checksum ^= 0xFF;
+  const uint8_t checksum =
+      sum_bytes(reinterpret_cast<const uint8_t *>(data), sizeof(*data) - 1, this->read_command_) ^ 0xFF;
   if (checksum != data->checksum) {
     ESP_LOGW(TAG, "Invalid checksum! 0x%02X != 0x%02X", checksum, data->checksum);
   }
@@ -98,13 +93,14 @@ void BL0940::setup() {
       this->energy_calibration_callback_(this->energy_calibration_number_->state);
     }
   }
+  // The callbacks above may already have run it; the power and energy references depend on all four
+  this->recalibrate_();
+#else
+  this->voltage_reference_cal_ = this->voltage_reference_;
+  this->current_reference_cal_ = this->current_reference_;
+  this->power_reference_cal_ = this->power_reference_;
+  this->energy_reference_cal_ = this->energy_reference_;
 #endif
-
-  // calculate calibrated reference values
-  this->voltage_reference_cal_ = this->voltage_reference_ / this->voltage_cal_;
-  this->current_reference_cal_ = this->current_reference_ / this->current_cal_;
-  this->power_reference_cal_ = this->power_reference_ / this->power_cal_;
-  this->energy_reference_cal_ = this->energy_reference_ / this->energy_cal_;
 
   for (auto *i : BL0940_INIT) {
     this->write_byte(this->write_command_), this->write_array(i, 5);
@@ -120,13 +116,14 @@ float BL0940::calculate_power_reference_() {
 
 float BL0940::calculate_energy_reference_() {
   // formula: 3600000 * 4046 * RL * R1 * 1000 / (1638.4 * 256) / Vref² / (R1 + R2)
-  // or:  power_reference_ * 3600000 / (1638.4 * 256)
-  return this->power_reference_cal_ * 3600000 / (1638.4 * 256);
+  // or:  power_reference_cal_ * 3600000 / (1638.4 * 256)
+  return this->power_reference_cal_ * 3600000 / (1638.4f * 256);
 }
 
 float BL0940::calculate_calibration_value_(float state) { return (100 + state) / 100; }
 
 void BL0940::reset_calibration() {
+  ESP_LOGI(TAG, "Resetting calibration defaults...");
 #ifdef USE_NUMBER
   if (this->current_calibration_number_ != nullptr && this->current_cal_ != 1) {
     this->current_calibration_number_->make_call().set_value(0).perform();
@@ -170,19 +167,22 @@ void BL0940::recalibrate_() {
   this->voltage_reference_cal_ = this->voltage_reference_ / this->voltage_cal_;
   this->current_reference_cal_ = this->current_reference_ / this->current_cal_;
 
-  if (this->voltage_cal_ != 1 || this->current_cal_ != 1) {
-    this->power_reference_ = this->calculate_power_reference_();
-  }
-  this->power_reference_cal_ = this->power_reference_ / this->power_cal_;
+  // The configured power and energy references stay as they are, so they apply again once the calibrations
+  // are back at 0 %
+  const bool voltage_or_current = this->voltage_cal_ != 1 || this->current_cal_ != 1;
+  const float power_reference = voltage_or_current ? this->calculate_power_reference_() : this->power_reference_;
+  this->power_reference_cal_ = power_reference / this->power_cal_;
 
-  if (this->voltage_cal_ != 1 || this->current_cal_ != 1 || this->power_cal_ != 1) {
-    this->energy_reference_ = this->calculate_energy_reference_();
-  }
-  this->energy_reference_cal_ = this->energy_reference_ / this->energy_cal_;
+  const float energy_reference =
+      voltage_or_current || this->power_cal_ != 1 ? this->calculate_energy_reference_() : this->energy_reference_;
+  this->energy_reference_cal_ = energy_reference / this->energy_cal_;
 
   ESP_LOGD(TAG,
            "Recalibrated reference values:\n"
-           "Voltage: %f\n, Current: %f\n, Power: %f\n, Energy: %f\n",
+           "  Voltage: %f\n"
+           "  Current: %f\n"
+           "  Power: %f\n"
+           "  Energy: %f",
            this->voltage_reference_cal_, this->current_reference_cal_, this->power_reference_cal_,
            this->energy_reference_cal_);
 }
@@ -193,7 +193,7 @@ float BL0940::update_temp_(sensor::Sensor *sensor, uint16_le_t temperature) cons
   if (sensor != nullptr) {
     if (sensor->has_state() && std::abs(converted_temp - sensor->get_state()) > max_temperature_diff_) {
       ESP_LOGD(TAG, "Invalid temperature change. Sensor: '%s', Old temperature: %f, New temperature: %f",
-               sensor->get_name().c_str(), sensor->get_state(), converted_temp);
+               LOG_STR_ARG(sensor->get_log_name()), sensor->get_state(), converted_temp);
       return 0.0f;
     }
     sensor->publish_state(converted_temp);
@@ -224,18 +224,10 @@ void BL0940::received_package_(DataPacket *data) {
   float tps1 = update_temp_(this->internal_temperature_sensor_, data->tps1);
   float tps2 = update_temp_(this->external_temperature_sensor_, data->tps2);
 
-  if (this->voltage_sensor_ != nullptr) {
-    this->voltage_sensor_->publish_state(v_rms);
-  }
-  if (this->current_sensor_ != nullptr) {
-    this->current_sensor_->publish_state(i_rms);
-  }
-  if (this->power_sensor_ != nullptr) {
-    this->power_sensor_->publish_state(watt);
-  }
-  if (this->energy_sensor_ != nullptr) {
-    this->energy_sensor_->publish_state(total_energy_consumption);
-  }
+  PUBLISH_STATE(this->voltage_sensor_, v_rms);
+  PUBLISH_STATE(this->current_sensor_, i_rms);
+  PUBLISH_STATE(this->power_sensor_, watt);
+  PUBLISH_STATE(this->energy_sensor_, total_energy_consumption);
 
   ESP_LOGV(TAG, "BL0940: U %fV, I %fA, P %fW, Cnt %" PRId32 ", ∫P %fkWh, T1 %f°C, T2 %f°C", v_rms, i_rms, watt, cf_cnt,
            total_energy_consumption, tps1, tps2);
@@ -271,5 +263,4 @@ void BL0940::dump_config() {  // NOLINT(readability-function-cognitive-complexit
   LOG_SENSOR("", "External temperature", this->external_temperature_sensor_);
 }
 
-}  // namespace bl0940
-}  // namespace esphome
+}  // namespace esphome::bl0940

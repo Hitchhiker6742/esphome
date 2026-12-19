@@ -3,7 +3,7 @@
 from functools import cache
 from pathlib import Path
 
-from .const import SECTION_MAPPING
+from .const import PLACEHOLDER_SECTION_MARKERS, SECTION_MAPPING
 
 # Import namespace constant from parent module
 # Note: This would create a circular import if done at module level,
@@ -61,6 +61,8 @@ def map_section_name(raw_section: str) -> str | None:
     Returns:
         Standard section name (".text", ".rodata", ".data", ".bss") or None
     """
+    if any(marker in raw_section for marker in PLACEHOLDER_SECTION_MARKERS):
+        return None
     for standard_section, patterns in SECTION_MAPPING.items():
         if any(pattern in raw_section for pattern in patterns):
             return standard_section
@@ -94,13 +96,13 @@ def parse_symbol_line(line: str) -> tuple[str, str, int, str] | None:
         return None
 
     # Find section, size, and name
+    # Try each part as a potential section name
     for i, part in enumerate(parts):
-        if not part.startswith("."):
-            continue
-
+        # Skip parts that are clearly flags, addresses, or other metadata
+        # Sections start with '.' (standard ELF) or are known section names (Zephyr)
         section = map_section_name(part)
         if not section:
-            break
+            continue
 
         # Need at least size field after section
         if i + 1 >= len(parts):
