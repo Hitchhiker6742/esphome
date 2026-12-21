@@ -4,17 +4,16 @@
 #include "esphome/components/uponor_smatrix145/uponor_smatrix.h"
 #include "esphome/core/component.h"
 
-namespace esphome {
-namespace uponor_smatrix145 {
+namespace esphome::uponor_smatrix145 {
 
-class UponorSmatrixTextSensor : public text_sensor::TextSensor, public Component, public UponorSmatrixDevice { 
+class UponorSmatrixTextSensor final : public text_sensor::TextSensor, /*public Component,*/ public UponorSmatrixDevice { 
   SUB_TEXT_SENSOR(timer_datetime)
   SUB_TEXT_SENSOR(timer_calibration_mode)
   SUB_TEXT_SENSOR(timer_heating_mode)
   SUB_TEXT_SENSOR(timer_vacation_mode)  
 
  public:
-  void dump_config() override;
+  void dump_child_config() override;
 
  protected:
   void on_device_data(const UponorSmatrixData *data, size_t data_len) override;
@@ -31,5 +30,4 @@ class UponorSmatrixTextSensor : public text_sensor::TextSensor, public Component
   
 };
 
-}  // namespace uponor_smatrix145
-}  // namespace esphome
+}  // namespace esphome::uponor_smatrix145

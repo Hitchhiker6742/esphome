@@ -4,10 +4,9 @@
 #include "esphome/components/uponor_smatrix145/uponor_smatrix.h"
 #include "esphome/core/component.h"
 
-namespace esphome {
-namespace uponor_smatrix145 {
+namespace esphome::uponor_smatrix145 {
 
-class UponorSmatrixSensor : public sensor::Sensor, public Component, public UponorSmatrixDevice {
+class UponorSmatrixSensor final : public sensor::Sensor, public Component, public UponorSmatrixDevice {
   SUB_SENSOR(temperature)
   SUB_SENSOR(external_temperature)
   SUB_SENSOR(humidity)
@@ -41,7 +40,7 @@ class UponorSmatrixSensor : public sensor::Sensor, public Component, public Upon
   //SUB_SENSOR(timer_timepart2)
 
  public:
-  void dump_config() override;
+  void dump_child_config() override;
 
  protected:
   void on_device_data(const UponorSmatrixData *data, size_t data_len) override;
@@ -61,5 +60,4 @@ class UponorSmatrixSensor : public sensor::Sensor, public Component, public Upon
   
 };
 
-}  // namespace uponor_smatrix145
-}  // namespace esphome
+}  // namespace esphome::uponor_smatrix145

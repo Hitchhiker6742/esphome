@@ -2,7 +2,7 @@
 
 #include "esphome/components/uart/uart.h"
 #include "esphome/core/component.h"
-#include "esphome/core/helpers.h"
+#include "esphome/core/alloc_helpers.h"
 
 #include "esphome/core/defines.h"
 
@@ -15,8 +15,7 @@
 #include <set>
 #include <vector>
 
-namespace esphome {
-namespace uponor_smatrix145 {
+namespace esphome::uponor_smatrix145 {
 
 /// Timer I-143 vacation temperature
 static const uint8_t UPONOR_ID_TIMER_VACATION_TEMP = 0x03;
@@ -69,7 +68,7 @@ struct UponorSmatrixData {
 
 class UponorSmatrixDevice;
 
-class UponorSmatrixComponent : public uart::UARTDevice, public Component {
+class UponorSmatrixComponent final : public uart::UARTDevice, public Component {
  public:
   UponorSmatrixComponent() = default;
 
@@ -97,8 +96,8 @@ class UponorSmatrixComponent : public uart::UARTDevice, public Component {
 
   std::vector<uint8_t> rx_buffer_;
   std::queue<std::vector<uint8_t>> tx_queue_;
-  uint32_t last_rx_;
-  uint32_t last_tx_;
+  uint32_t last_rx_{0};
+  uint32_t last_tx_{0};
   
 #ifdef USE_TIME
   time::RealTimeClock *time_id_{nullptr};
@@ -114,6 +113,8 @@ class UponorSmatrixDevice : public Parented<UponorSmatrixComponent> {
   //void set_system_address(uint16_t address) { this->system_address_ = address; }
 
   virtual void on_device_data(const UponorSmatrixData *data, size_t data_len) = 0;
+  // Called from the hub's dump_config(); not dump_config() so Component devices don't print twice
+  virtual void dump_child_config() {}
   bool send(const UponorSmatrixData *data, size_t data_len) {
     return this->parent_->send(this->address_, data, data_len);
   }
@@ -142,5 +143,4 @@ static const uint8_t ECO_PRESET_ON = 0x01;
 static const uint8_t ECO_PRESET_OFF = 0x00;
 extern uint8_t gbl_timer_eco_mode;
 
-}  // namespace uponor_smatrix145
-}  // namespace esphome
+}  // namespace esphome::uponor_smatrix145

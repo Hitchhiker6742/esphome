@@ -3,15 +3,16 @@
 #include "esphome/core/helpers.h"
 #include "esphome/core/log.h"
 
-namespace esphome {
-namespace uponor_smatrix145 {
+#include <cinttypes>
 
-static const char *const TAG = "uponor_smatrix145.climate";
+namespace esphome::uponor_smatrix145 {
+
+ESPHOME_LOG_TAG(TAG, "uponor_smatrix145.climate");
 
 void UponorSmatrixClimate::dump_config() {
   LOG_CLIMATE("", "Uponor Smatrix Climate", this);
   //ESP_LOGCONFIG(TAG, "  Device address: 0x%04X 0x%04X", this->system_address_, this->address_);
-  ESP_LOGCONFIG(TAG, "  Device address: 0x%08X", this->address_);
+  ESP_LOGCONFIG(TAG, "  Device address: 0x%08" PRIX32, this->address_);
 }
 
 void UponorSmatrixClimate::loop() {
@@ -59,7 +60,7 @@ void UponorSmatrixClimate::control(const climate::ClimateCall &call) {
   // }
 
   if (call.get_target_temperature().has_value()) {    
-    ESP_LOGD(TAG, "GetTargetTemperature %d", *call.get_target_temperature());  
+    ESP_LOGD(TAG, "GetTargetTemperature %.1f", *call.get_target_temperature());  
 	  send_data(*call.get_target_temperature(), true);
   }
 }
@@ -85,7 +86,7 @@ void UponorSmatrixClimate::send_data(float temperature, bool setByController = f
   }
   else
   {
-    ESP_LOGI(TAG, "Send Data for target temperature again %f (temp) != %f (target)", temp, this->lastset_target_temperature_);
+    ESP_LOGI(TAG, "Send Data for target temperature again %d (temp) != %.1f (target)", temp, this->lastset_target_temperature_);
     this->send_retry_count_++;
     ESP_LOGI(TAG, "Send Data for target temperature again %d of %d", this->send_retry_count_, SEND_RETRY_MAX);
     if (this->send_retry_count_ >= SEND_RETRY_MAX)
@@ -149,7 +150,7 @@ void UponorSmatrixClimate::on_device_data(const UponorSmatrixData *data, size_t 
       case UPONOR_ID_MODE1:		
         if (this->last_timer_eco_mode != gbl_timer_eco_mode)
         {
-          this->last_timer_eco_mode == gbl_timer_eco_mode;
+          this->last_timer_eco_mode = gbl_timer_eco_mode;
           if (gbl_timer_eco_mode == ECO_PRESET_ON)
             this->set_preset_(climate::CLIMATE_PRESET_ECO);
           else
@@ -176,5 +177,4 @@ void UponorSmatrixClimate::on_device_data(const UponorSmatrixData *data, size_t 
   this->last_data_ = millis();
 }
 
-}  // namespace uponor_smatrix145
-}  // namespace esphome
+}  // namespace esphome::uponor_smatrix145

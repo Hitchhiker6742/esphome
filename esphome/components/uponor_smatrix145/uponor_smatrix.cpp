@@ -3,10 +3,13 @@
 #include "esphome/core/helpers.h"
 #include "esphome/core/log.h"
 
-namespace esphome {
-namespace uponor_smatrix145 {
+namespace esphome::uponor_smatrix145 {
 
-static const char *const TAG = "uponor_smatrix145";
+ESPHOME_LOG_TAG(TAG, "uponor_smatrix145");  
+//static const char *const TAG = "uponor_smatrix145";
+
+// Maximum bytes to log in verbose hex output
+static constexpr size_t UPONOR_MAX_LOG_BYTES = 36;
 
 uint8_t gbl_timer_eco_mode = ECO_PRESET_OFF;
 
@@ -24,16 +27,19 @@ void UponorSmatrixComponent::dump_config() {
 #ifdef USE_TIME
   if (this->time_id_ != nullptr) {
     ESP_LOGCONFIG(TAG, "  Time synchronization: YES");
-    ESP_LOGCONFIG(TAG, "  Time master device address: 0x%08X", this->time_device_address_);
+    ESP_LOGCONFIG(TAG, "  Time master device address: 0x%08" PRIX32 "", this->time_device_address_);
   }
 #endif
 
-  this->check_uart_settings(19200);
+  //this->check_uart_settings(19200);
+
+  for (auto *device : this->devices_)
+    device->dump_child_config();
 
   if (!this->unknown_devices_.empty()) {
     ESP_LOGCONFIG(TAG, "  Detected unknown device addresses:");
     for (auto device_address : this->unknown_devices_) {
-      ESP_LOGCONFIG(TAG, "    0x%08X", device_address);
+      ESP_LOGCONFIG(TAG, "    0x%08" PRIX32 "", device_address);
     }
   }
 }
@@ -48,17 +54,18 @@ void UponorSmatrixComponent::loop() {
   }
 
   // Read incoming data
-  while (this->available()) {
+  //while (this->available()) {
+  this->read_available([this, now](uint8_t byte) {
       // The controller polls devices every 10 seconds in some units or continuously in others with around 200 ms between
     // devices. Remember timestamps so we can send our own packets when the bus is expected to be silent.
     this->last_rx_ = now;
 	
-    uint8_t byte;
-    this->read_byte(&byte);
+    //uint8_t byte;
+    //this->read_byte(&byte);
     if (this->parse_byte_(byte)) {
       this->rx_buffer_.clear();
     }
-  }
+  });
   
   //only to log
   //if (!this->tx_queue_.empty()) {  
@@ -91,7 +98,7 @@ void UponorSmatrixComponent::loop() {
       auto packet = std::move(this->tx_queue_.front());
       this->tx_queue_.pop();
 
-	  ESP_LOGI(TAG, "Write TX packet");
+	    ESP_LOGI(TAG, "Write TX packet");
       this->write_array(packet);
       this->flush();
 
@@ -128,9 +135,11 @@ bool UponorSmatrixComponent::parse_byte_(uint8_t byte) {
   //  ESP_LOGI(TAG, "received packet i-143: sys=%04x, dev=%04x, data=%s, crc=%04x", system_address, device_address,
   //		format_hex_pretty(&packet[4], packet_len - 6).c_str(), crc);	  
   //}
-  
-  ESP_LOGV(TAG, "Received packet: addr=%08X, data=%s, crc=%04X", device_address,
-           format_hex(&packet[4], packet_len - 6).c_str(), crc);
+  #if ESPHOME_LOG_LEVEL >= ESPHOME_LOG_LEVEL_VERBOSE
+    char hex_buf[format_hex_size(UPONOR_MAX_LOG_BYTES)];
+  #endif
+  ESP_LOGV(TAG, "Received packet: addr=%08" PRIX32 ", data=%s, crc=%04X", device_address,
+           format_hex_to(hex_buf, &packet[4], packet_len - 6), crc);
 
   // // Detect or check system address
   // if (this->address_ == 0) {
@@ -145,8 +154,9 @@ bool UponorSmatrixComponent::parse_byte_(uint8_t byte) {
   // Handle packet
   size_t data_len = (packet_len - 6) / 3;
   if (data_len == 0) {
-    if (packet[4] == UPONOR_ID_REQUEST)
-      ESP_LOGVV(TAG, "Ignoring request packet for device 0x%08X", device_address);
+    if (packet[4] == UPONOR_ID_REQUEST) {
+      ESP_LOGVV(TAG, "Ignoring request packet for device 0x%08" PRIX32 "", device_address);
+    }
     return true;
   }
 
@@ -171,7 +181,7 @@ bool UponorSmatrixComponent::parse_byte_(uint8_t byte) {
       if (data[i].id == UPONOR_ID_DATETIME1)
         found_time = true;
       if (found_temperature && found_time) {
-        ESP_LOGI(TAG, "Using detected time device address 0x%08X", device_address);
+        ESP_LOGI(TAG, "Using detected time device address 0x%08" PRIX32 "", device_address);
         this->time_device_address_ = device_address;
         break;
       }
@@ -190,7 +200,8 @@ bool UponorSmatrixComponent::parse_byte_(uint8_t byte) {
 
   // Log unknown device addresses
   if (!found && !this->unknown_devices_.count(device_address)) {
-    ESP_LOGI(TAG, "Received packet for unknown device systemaddress address 0x%08X 0x%04X ", device_address);
+    //ESP_LOGI(TAG, "Received packet for unknown device systemaddress address 0x%08X 0x%04X ", device_address);
+    ESP_LOGI(TAG, "Received packet for unknown device address 0x%08" PRIX32 " ", device_address);
     this->unknown_devices_.insert(device_address);
   }
 
@@ -203,7 +214,7 @@ bool UponorSmatrixComponent::send(uint32_t device_address, const UponorSmatrixDa
   if (device_address == 0 || data == nullptr || data_len == 0)
     return false;
   
-  ESP_LOGI(TAG, "Send data to systemaddress address 0x%08X", device_address);
+  ESP_LOGI(TAG, "Send data to systemaddress address 0x%08" PRIX32 "", device_address);
 
   // Assemble packet for send queue. All fields are big-endian except for the little-endian checksum.
   std::vector<uint8_t> packet;
@@ -217,7 +228,8 @@ bool UponorSmatrixComponent::send(uint32_t device_address, const UponorSmatrixDa
   packet.push_back(device_address >> 0);
 
   for (size_t i = 0; i < data_len; i++) {
-	  ESP_LOGI(TAG, "id 0x%02X value 0x%04X", data[i].id, data[i].value);	  
+	  //ESP_LOGI(TAG, "id 0x%02X value 0x%04X", data[i].id, data[i].value);	  
+    ESP_LOGI(TAG, "id 0x%02" PRIX8 " value 0x%04" PRIX16 "", data[i].id, data[i].value);	  
     packet.push_back(data[i].id);
     packet.push_back(data[i].value >> 8);
     packet.push_back(data[i].value >> 0);
@@ -261,5 +273,4 @@ bool UponorSmatrixComponent::do_send_time_() {
 }
 #endif
 
-}  // namespace uponor_smatrix145
-}  // namespace esphome
+}  // namespace esphome::uponor_smatrix145

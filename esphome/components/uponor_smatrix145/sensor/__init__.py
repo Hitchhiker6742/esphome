@@ -1,12 +1,13 @@
 import esphome.codegen as cg
 from esphome.components import sensor
 import esphome.config_validation as cv
+
 from esphome.const import (
     CONF_EXTERNAL_TEMPERATURE,
     CONF_HUMIDITY,
     CONF_ID,
+    CONF_TARGET_TEMPERATURE,
     CONF_TEMPERATURE,
-	CONF_TARGET_TEMPERATURE,
 	CONF_TARGET_TEMPERATURE_LOW,
 	CONF_TARGET_TEMPERATURE_HIGH,	
     CONF_TYPE,
@@ -17,6 +18,7 @@ from esphome.const import (
     UNIT_CELSIUS,
     UNIT_PERCENT,
 )
+from esphome.types import ConfigType
 
 from .. import (
     UPONOR_SMATRIX_DEVICE_SCHEMA,
@@ -103,36 +105,42 @@ CONFIG_SCHEMA = cv.typed_schema(
             {
                 cv.GenerateID(): cv.declare_id(UponorSmatrixSensor),
                 cv.Optional(CONF_TEMPERATURE): sensor.sensor_schema(
+                    #kind=sensor.TEMPERATURE,
                     unit_of_measurement=UNIT_CELSIUS,
                     accuracy_decimals=1,
                     device_class=DEVICE_CLASS_TEMPERATURE,
                     state_class=STATE_CLASS_MEASUREMENT,
                 ),
                 cv.Optional(CONF_TARGET_TEMPERATURE): sensor.sensor_schema(
+                    #kind=sensor.TEMPERATURE,
                     unit_of_measurement=UNIT_CELSIUS,
                     accuracy_decimals=1,
                     device_class=DEVICE_CLASS_TEMPERATURE,
                     state_class=STATE_CLASS_MEASUREMENT,
                 ),		
                 cv.Optional(CONF_TARGET_TEMPERATURE_BRUTTO): sensor.sensor_schema(
+                    #kind=sensor.TEMPERATURE,
                     unit_of_measurement=UNIT_CELSIUS,
                     accuracy_decimals=1,
                     device_class=DEVICE_CLASS_TEMPERATURE,
                     state_class=STATE_CLASS_MEASUREMENT,
                 ),
                 cv.Optional(CONF_TARGET_TEMPERATURE_LOW): sensor.sensor_schema(
+                    #kind=sensor.TEMPERATURE,
                     unit_of_measurement=UNIT_CELSIUS,
                     accuracy_decimals=1,
                     device_class=DEVICE_CLASS_TEMPERATURE,
                     state_class=STATE_CLASS_MEASUREMENT,
                 ),		
                 cv.Optional(CONF_TARGET_TEMPERATURE_HIGH): sensor.sensor_schema(
+                    #kind=sensor.TEMPERATURE,
                     unit_of_measurement=UNIT_CELSIUS,
                     accuracy_decimals=1,
                     device_class=DEVICE_CLASS_TEMPERATURE,
                     state_class=STATE_CLASS_MEASUREMENT,
                 ),
                 cv.Optional(CONF_ECO_SETBACK): sensor.sensor_schema(
+                    #kind=sensor.TEMPERATURE,
                     unit_of_measurement=UNIT_CELSIUS,
                     accuracy_decimals=1,
                     device_class=DEVICE_CLASS_TEMPERATURE,
@@ -147,42 +155,49 @@ CONFIG_SCHEMA = cv.typed_schema(
             {
                 cv.GenerateID(): cv.declare_id(UponorSmatrixSensor),
                 cv.Optional(CONF_TEMPERATURE): sensor.sensor_schema(
+                    #kind=sensor.TEMPERATURE,
                     unit_of_measurement=UNIT_CELSIUS,
                     accuracy_decimals=1,
                     device_class=DEVICE_CLASS_TEMPERATURE,
                     state_class=STATE_CLASS_MEASUREMENT,
                 ),
                 cv.Optional(CONF_EXTERNAL_TEMPERATURE): sensor.sensor_schema(
+                    #kind=sensor.TEMPERATURE,
                     unit_of_measurement=UNIT_CELSIUS,
                     accuracy_decimals=1,
                     device_class=DEVICE_CLASS_TEMPERATURE,
                     state_class=STATE_CLASS_MEASUREMENT,
                 ),
                 cv.Optional(CONF_HUMIDITY): sensor.sensor_schema(
+                    #kind=sensor.HUMIDITY,
                     unit_of_measurement=UNIT_PERCENT,
                     accuracy_decimals=0,
                     device_class=DEVICE_CLASS_HUMIDITY,
                     state_class=STATE_CLASS_MEASUREMENT,
                 ),
                 cv.Optional(CONF_TARGET_TEMPERATURE): sensor.sensor_schema(
+                    #kind=sensor.TEMPERATURE,
                     unit_of_measurement=UNIT_CELSIUS,
                     accuracy_decimals=1,
                     device_class=DEVICE_CLASS_TEMPERATURE,
                     state_class=STATE_CLASS_MEASUREMENT,
                 ),		
                 cv.Optional(CONF_TARGET_TEMPERATURE_BRUTTO): sensor.sensor_schema(
+                    #kind=sensor.TEMPERATURE,
                     unit_of_measurement=UNIT_CELSIUS,
                     accuracy_decimals=1,
                     device_class=DEVICE_CLASS_TEMPERATURE,
                     state_class=STATE_CLASS_MEASUREMENT,
                 ),
                 cv.Optional(CONF_TARGET_TEMPERATURE_LOW): sensor.sensor_schema(
+                    #kind=sensor.TEMPERATURE,
                     unit_of_measurement=UNIT_CELSIUS,
                     accuracy_decimals=1,
                     device_class=DEVICE_CLASS_TEMPERATURE,
                     state_class=STATE_CLASS_MEASUREMENT,
                 ),		
                 cv.Optional(CONF_TARGET_TEMPERATURE_HIGH): sensor.sensor_schema(
+                    #kind=sensor.TEMPERATURE,
                     unit_of_measurement=UNIT_CELSIUS,
                     accuracy_decimals=1,
                     device_class=DEVICE_CLASS_TEMPERATURE,
@@ -204,8 +219,8 @@ CONFIG_SCHEMA = cv.typed_schema(
 )
 
 
-async def to_code(config):
-    var = cg.new_Pvariable(config[CONF_ID])
+async def to_code(config: ConfigType) -> None:
+    var = cg.new_Pvariable(config[CONF_ID])    
     await cg.register_component(var, config)
     await register_uponor_smatrix_device(var, config)
 

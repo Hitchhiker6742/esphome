@@ -4,12 +4,11 @@
 #include "esphome/components/uponor_smatrix145/uponor_smatrix.h"
 #include "esphome/core/component.h"
 
-namespace esphome {
-namespace uponor_smatrix145 {
+namespace esphome::uponor_smatrix145 {
 
 static const uint8_t SEND_RETRY_MAX = 5;
 
-class UponorSmatrixClimate : public climate::Climate, public Component, public UponorSmatrixDevice {
+class UponorSmatrixClimate final : public climate::Climate, public Component, public UponorSmatrixDevice {
  public:
   void dump_config() override;
   void loop() override;
@@ -22,6 +21,7 @@ class UponorSmatrixClimate : public climate::Climate, public Component, public U
   uint32_t last_data_;
   float min_temperature_{5.0f};
   float max_temperature_{35.0f};  
+  //uint16_t eco_setback_value_raw_{0x0048};
   uint16_t eco_setback_value_raw_{0x0000};
   uint16_t target_temperature_raw_;
   uint16_t lastset_target_temperature_raw_;
@@ -35,5 +35,4 @@ private:
   bool setTemperatureByController = false;
 };
 
-}  // namespace uponor_smatrix145
-}  // namespace esphome
+}  // namespace esphome::uponor_smatrix145

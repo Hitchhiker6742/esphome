@@ -1,14 +1,15 @@
 #include "uponor_smatrix_text_sensor.h"
 #include "esphome/core/log.h"
 
-namespace esphome {
-namespace uponor_smatrix145 {
+namespace esphome::uponor_smatrix145 {
 
 static const char *const TAG = "uponor_smatrix145.text_sensor";
 
-void UponorSmatrixTextSensor::dump_config() {
+void UponorSmatrixTextSensor::dump_child_config() {
   ESP_LOGCONFIG(TAG, "Uponor Smatrix Text Sensor\n"
-                     "  Device address: 0x%08X", this->address_);
+//                     "  Device address: 0x%08X", this->address_);
+                     "  Device address: 0x%08" PRIX32,
+                     this->address_);
   LOG_TEXT_SENSOR("  ", "Datetime", this->timer_datetime_text_sensor_);
   LOG_TEXT_SENSOR("  ", "Auto calibration", this->timer_calibration_mode_text_sensor_);
   LOG_TEXT_SENSOR("  ", "Heating Mode", this->timer_heating_mode_text_sensor_);
@@ -40,26 +41,32 @@ void UponorSmatrixTextSensor::on_device_data(const UponorSmatrixData *data, size
         this->time_part3_ = data[i].value;		
         this->time_second_ = data[i].value & 0x003F;		
         if (this->timer_datetime_text_sensor_ != nullptr)
-		  if (this->time_second_ % 10 == 0) {
-			  this->timer_datetime_text_sensor_->publish_state(str_sprintf("%04d-%02d-%02d %02d:%02d:%02d", 
-					this->time_year_, this->time_month_, this->time_day_, this->time_hour_, this->time_minute_, this->time_second_));
-		  }
-		break;        
+        //all 10 seconds
+        if (this->time_second_ % 10 == 0) 
+        {
+          PUBLISH_STATE(this->timer_datetime_text_sensor_, str_sprintf("%04d-%02d-%02d %02d:%02d:%02d", 
+            this->time_year_, this->time_month_, this->time_day_, this->time_hour_, this->time_minute_, this->time_second_));
+          // this->timer_datetime_text_sensor_->publish_state(str_sprintf("%04d-%02d-%02d %02d:%02d:%02d", 
+          //   this->time_year_, this->time_month_, this->time_day_, this->time_hour_, this->time_minute_, this->time_second_));
+        }
+        break;        
       case UPONOR_ID_TIMER_HEATING_MODE:
-        if (this->timer_calibration_mode_text_sensor_ != nullptr)
-        {
-          this->timer_calibration_mode_text_sensor_->publish_state((data[i].value & 0x0001) == 1 ? "AUTO" : "OFF");		  
-        }
-        if (this->timer_heating_mode_text_sensor_ != nullptr)
-        {
-          this->timer_heating_mode_text_sensor_->publish_state(((data[i].value & 0x0008) == 0x0008) ? "OFF" : "ON");		  
-        }
-        if (this->timer_vacation_mode_text_sensor_ != nullptr)
-          this->timer_vacation_mode_text_sensor_->publish_state(((data[i].value & 0x0400) == 0x0400) ? "ON" : "OFF");
-        break;
+        PUBLISH_STATE(this->timer_calibration_mode_text_sensor_, (data[i].value & 0x0001) == 1 ? "AUTO" : "OFF");
+        // if (this->timer_calibration_mode_text_sensor_ != nullptr)
+        // {
+        //   this->timer_calibration_mode_text_sensor_->publish_state((data[i].value & 0x0001) == 1 ? "AUTO" : "OFF");		  
+        // }
+        PUBLISH_STATE(this->timer_heating_mode_text_sensor_, ((data[i].value & 0x0008) == 0x0008) ? "OFF" : "ON");
+        // if (this->timer_heating_mode_text_sensor_ != nullptr)
+        // {
+        //   this->timer_heating_mode_text_sensor_->publish_state(((data[i].value & 0x0008) == 0x0008) ? "OFF" : "ON");		  
+        // }
+        PUBLISH_STATE(this->timer_vacation_mode_text_sensor_, ((data[i].value & 0x0400) == 0x0400) ? "ON" : "OFF");
+        // if (this->timer_vacation_mode_text_sensor_ != nullptr)
+        //   this->timer_vacation_mode_text_sensor_->publish_state(((data[i].value & 0x0400) == 0x0400) ? "ON" : "OFF");
+        // break;
     }
   }
 }
 
-}  // namespace uponor_smatrix145
-}  // namespace esphome
+}  // namespace esphome::uponor_smatrix145
